@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MailMind AI — Email Priority Classifier</title>
+  <meta name="description" content="AI-powered email priority classifier using Traditional ML and Google Gemini GenAI. Connect your Gmail and instantly classify emails as Important or Normal." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════ SIDEBAR ═══════════════════════ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+        <rect width="28" height="28" rx="8" fill="url(#logoGrad)"/>
+        <path d="M7 9l7 6 7-6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M7 9h14v10H7z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="20" cy="8" r="4" fill="#F59E0B"/>
+        <defs>
+          <linearGradient id="logoGrad" x1="0" y1="0" x2="28" y2="28">
+            <stop offset="0%" stop-color="#6366F1"/>
+            <stop offset="100%" stop-color="#8B5CF6"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+    <div class="logo-text">
+      <span class="logo-name">MailMind</span>
+      <span class="logo-tag">AI Classifier</span>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <a href="#" class="nav-item active" id="nav-inbox" onclick="showView('inbox')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+      Inbox
+      <span class="nav-badge" id="badge-inbox">0</span>
+    </a>
+    <a href="#" class="nav-item" id="nav-important" onclick="showView('important')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>
+      Important
+      <span class="nav-badge badge-important" id="badge-important">0</span>
+    </a>
+    <a href="#" class="nav-item" id="nav-normal" onclick="showView('normal')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>
+      Normal
+      <span class="nav-badge badge-normal" id="badge-normal">0</span>
+    </a>
+    <a href="#" class="nav-item" id="nav-analytics" onclick="showView('analytics')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Analytics
+    </a>
+    <a href="#" class="nav-item" id="nav-classifier" onclick="showView('classifier')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+      Classifier
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="model-status" id="modelStatus">
+      <div class="status-dot"></div>
+      <span>Loading models...</span>
+    </div>
+    <div class="user-info" id="userInfo" style="display:none;">
+      <div class="user-avatar" id="userAvatar">U</div>
+      <div class="user-details">
+        <span class="user-email" id="userEmail">Not connected</span>
+        <button class="btn-logout" id="btnLogout" onclick="logout()">Disconnect</button>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══════════════════════ MAIN CONTENT ═══════════════════════ -->
+<main class="main-content">
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1 class="page-title" id="pageTitle">Inbox</h1>
+      <span class="page-subtitle" id="pageSubtitle">AI-powered email classification</span>
+    </div>
+    <div class="topbar-right">
+      <div class="search-box">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="searchInput" placeholder="Search emails..." oninput="handleSearch(this.value)" />
+      </div>
+      <button class="btn-primary" id="btnFetch" onclick="fetchEmails()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1,4 1,10 7,10"/><path d="M3.51 15a9 9 0 1 0 .49-3.63"/></svg>
+        Refresh
+      </button>
+      <button class="btn-connect" id="btnConnect" onclick="connectGmail()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        Connect Gmail
+      </button>
+    </div>
+  </header>
+
+  <!-- ─── VIEW: INBOX / IMPORTANT / NORMAL ─── -->
+  <div class="view" id="view-inbox">
+    <!-- Stats Row -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-icon stat-icon-total">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-value" id="statTotal">0</span>
+          <span class="stat-label">Total Emails</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon stat-icon-important">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-value stat-important" id="statImportant">0</span>
+          <span class="stat-label">Important</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon stat-icon-normal">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-value stat-normal" id="statNormal">0</span>
+          <span class="stat-label">Normal</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon stat-icon-accuracy">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20,6 9,17 4,12"/></svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-value" id="statAccuracy">—</span>
+          <span class="stat-label">ML Accuracy</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter Tabs -->
+    <div class="filter-tabs">
+      <button class="filter-tab active" id="tab-all" onclick="filterEmails('all')">All</button>
+      <button class="filter-tab" id="tab-important" onclick="filterEmails('important')">
+        <span class="dot dot-important"></span> Important
+      </button>
+      <button class="filter-tab" id="tab-normal" onclick="filterEmails('normal')">
+        <span class="dot dot-normal"></span> Normal
+      </button>
+      <button class="filter-tab" id="tab-unread" onclick="filterEmails('unread')">Unread</button>
+    </div>
+
+    <!-- Email List -->
+    <div class="email-container">
+      <div class="email-list" id="emailList">
+        <!-- Placeholder / Loading -->
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">
+            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          </div>
+          <h3>No emails loaded yet</h3>
+          <p>Connect your Gmail account or try the demo to see AI classification in action.</p>
+          <div class="empty-actions">
+            <button class="btn-primary" onclick="connectGmail()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              Connect Gmail
+            </button>
+            <button class="btn-outline" onclick="loadDemo()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5,3 19,12 5,21"/></svg>
+              Try Demo
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Email Detail Panel -->
+      <div class="email-detail" id="emailDetail" style="display:none;">
+        <div class="detail-header">
+          <button class="btn-back" onclick="closeDetail()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15,18 9,12 15,6"/></svg>
+            Back
+          </button>
+          <div class="detail-actions">
+            <button class="btn-icon" title="Mark Important" onclick="feedbackLabel('Important')">⭐</button>
+            <button class="btn-icon" title="Mark Normal" onclick="feedbackLabel('Normal')">📧</button>
+          </div>
+        </div>
+        <div class="detail-body" id="detailBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── VIEW: ANALYTICS ─── -->
+  <div class="view" id="view-analytics" style="display:none;">
+    <div class="analytics-grid">
+      <div class="chart-card">
+        <h3 class="chart-title">Classification Distribution</h3>
+        <div class="chart-wrap">
+          <canvas id="chartDoughnut"></canvas>
+        </div>
+        <div class="chart-legend" id="chartLegend"></div>
+      </div>
+      <div class="chart-card">
+        <h3 class="chart-title">Confidence Scores Distribution</h3>
+        <div class="chart-wrap">
+          <canvas id="chartConfidence"></canvas>
+        </div>
+      </div>
+      <div class="chart-card chart-card-wide">
+        <h3 class="chart-title">ML Model Performance</h3>
+        <div class="metrics-grid" id="metricsGrid">
+          <div class="metric-item">
+            <span class="metric-value" id="metAccuracy">—</span>
+            <span class="metric-label">Accuracy</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-value" id="metPrecision">—</span>
+            <span class="metric-label">Precision</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-value" id="metRecall">—</span>
+            <span class="metric-label">Recall</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-value" id="metF1">—</span>
+            <span class="metric-label">F1 Score</span>
+          </div>
+        </div>
+        <div class="chart-wrap chart-wrap-bar">
+          <canvas id="chartMetrics"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3 class="chart-title">Top Senders</h3>
+        <div class="sender-list" id="senderList"><p class="muted">Load emails to see sender stats.</p></div>
+      </div>
+      <div class="chart-card">
+        <h3 class="chart-title">Model Comparison</h3>
+        <div class="model-compare" id="modelCompare">
+          <div class="compare-item">
+            <div class="compare-label">Traditional ML</div>
+            <div class="compare-type">TF-IDF + LR + Random Forest</div>
+            <div class="compare-bar-wrap"><div class="compare-bar compare-bar-ml" id="barML" style="width:0%"></div></div>
+            <div class="compare-pct" id="pctML">—</div>
+          </div>
+          <div class="compare-item">
+            <div class="compare-label">GenAI (Gemini)</div>
+            <div class="compare-type">Google Gemini 1.5 Flash</div>
+            <div class="compare-bar-wrap"><div class="compare-bar compare-bar-genai" id="barGenAI" style="width:0%"></div></div>
+            <div class="compare-pct" id="pctGenAI">—</div>
+          </div>
+          <div class="compare-item">
+            <div class="compare-label">Ensemble</div>
+            <div class="compare-type">Weighted Vote (40% ML + 60% GenAI)</div>
+            <div class="compare-bar-wrap"><div class="compare-bar compare-bar-ensemble" id="barEnsemble" style="width:0%"></div></div>
+            <div class="compare-pct" id="pctEnsemble">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── VIEW: CLASSIFIER (Try It) ─── -->
+  <div class="view" id="view-classifier" style="display:none;">
+    <div class="classifier-wrap">
+      <div class="classifier-card">
+        <h2 class="classifier-title">Try the Classifier</h2>
+        <p class="classifier-desc">Enter any email content below and see how both AI models classify it in real time.</p>
+
+        <div class="form-group">
+          <label class="form-label">Sender Email</label>
+          <input type="text" id="tryFrom" class="form-input" placeholder="sender@example.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Subject Line</label>
+          <input type="text" id="trySubject" class="form-input" placeholder="e.g. URGENT: Invoice overdue" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Body</label>
+          <textarea id="tryBody" class="form-textarea" rows="5" placeholder="Paste email body here..."></textarea>
+        </div>
+
+        <div class="try-presets">
+          <span class="preset-label">Quick examples:</span>
+          <button class="btn-preset" onclick="loadPreset('urgent')">🚨 Urgent</button>
+          <button class="btn-preset" onclick="loadPreset('invoice')">💰 Invoice</button>
+          <button class="btn-preset" onclick="loadPreset('newsletter')">📰 Newsletter</button>
+          <button class="btn-preset" onclick="loadPreset('promo')">🛍️ Promo</button>
+        </div>
+
+        <button class="btn-primary btn-classify" id="btnClassify" onclick="classifyTryEmail()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+          Classify Email
+        </button>
+      </div>
+
+      <!-- Results Panel -->
+      <div class="result-card" id="classifierResult" style="display:none;">
+        <h3 class="result-title">Classification Results</h3>
+
+        <!-- Final Verdict -->
+        <div class="verdict-box" id="verdictBox">
+          <div class="verdict-label">Final Verdict</div>
+          <div class="verdict-badge" id="verdictBadge">—</div>
+          <div class="verdict-confidence" id="verdictConf">—</div>
+        </div>
+
+        <!-- Side-by-side comparison -->
+        <div class="model-results">
+          <div class="model-result-card" id="mlResultCard">
+            <div class="mr-header">
+              <span class="mr-name">🤖 Traditional ML</span>
+              <span class="mr-badge" id="mlBadge">—</span>
+            </div>
+            <div class="mr-model">TF-IDF + Logistic Regression + Random Forest</div>
+            <div class="mr-conf-row">
+              <span>Confidence</span>
+              <span id="mlConfText">—</span>
+            </div>
+            <div class="conf-bar-wrap">
+              <div class="conf-bar" id="mlConfBar" style="width:0%"></div>
+            </div>
+            <div class="mr-detail">
+              <div class="mr-probs">
+                <span class="prob-imp">Important: <strong id="mlProbImp">—</strong></span>
+                <span class="prob-norm">Normal: <strong id="mlProbNorm">—</strong></span>
+              </div>
+              <div class="keyword-flag" id="mlKeyword" style="display:none;">⚡ Urgency keywords detected</div>
+            </div>
+          </div>
+
+          <div class="model-result-card" id="genaiResultCard">
+            <div class="mr-header">
+              <span class="mr-name">✨ Google Gemini</span>
+              <span class="mr-badge" id="genaiBadge">—</span>
+            </div>
+            <div class="mr-model">Gemini 1.5 Flash — Zero-shot + Few-shot</div>
+            <div class="mr-conf-row">
+              <span>Confidence</span>
+              <span id="genaiConfText">—</span>
+            </div>
+            <div class="conf-bar-wrap">
+              <div class="conf-bar conf-bar-genai" id="genaiConfBar" style="width:0%"></div>
+            </div>
+            <div class="mr-detail">
+              <div class="genai-reasoning" id="genaiReasoning">—</div>
+              <div class="genai-signals" id="genaiSignals"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ensemble details -->
+        <div class="ensemble-box" id="ensembleBox">
+          <div class="ensemble-title">⚖️ Ensemble Decision</div>
+          <div class="ensemble-agreement" id="ensembleAgreement"></div>
+          <div class="ensemble-detail" id="ensembleDetail"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ═══════════════════════ TOAST ═══════════════════════ -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ═══════════════════════ LOADING OVERLAY ═══════════════════════ -->
+<div class="loading-overlay" id="loadingOverlay" style="display:none;">
+  <div class="loading-spinner">
+    <div class="spinner"></div>
+    <p id="loadingText">Classifying emails...</p>
+  </div>
+</div>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
